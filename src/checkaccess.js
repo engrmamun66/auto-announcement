@@ -13,12 +13,29 @@ let access_api_key = 'https://script.google.com/macros/s/AKfycbxB9NH2EcezdfFE-64
 
 const SAVE_INFO_THROTTLE_MS = 60000
 const ACCESS_THROTTLE_MS = 15000
+const SMS_ACCESS_CACHE_MS = 60 * 60 * 1000 // 1 hour — SMS sending re-checks access on its own cadence
 let lastAccessCheckAt = 0
 let lastSaveInfoAt = 0
 let accessInFlight = false
 let saveInfoInFlight = false
 let lastAccessResult = null
 let lastSaveInfoResult = null
+let smsAccessCacheAt = 0
+let smsAccessCacheResult = null
+
+// Mirrors front-end/src/App.vue's `appUseForbiddened` computed — keep both in sync.
+function isAccessAllowed(data) {
+  if (!data) return true // no info yet — fail open
+  const { last_paid_month, is_active, stop_after_day, permanently_active } = data
+  if (!last_paid_month) return true
+  if (is_active === false) return false
+  if (permanently_active) return true
+
+  const lastPaidMonth = moment(last_paid_month).endOf('month').add(stop_after_day || 0, 'days')
+  const current_time = moment().hour(11).minute(59).second(59)
+  const is_overdue = current_time.valueOf() > lastPaidMonth.valueOf()
+  return !is_overdue
+}
 
 function getStudentInfo(db){
   return new Promise((resolve, reject) => {
@@ -136,5 +153,17 @@ module.exports = {
         console.warn(`⚠️ License check failed unexpectedly — ${error.message}. Failing open.`);
         return { success: false, error: error.message };
       }
+    },
+
+    // Cached 1 hour — called before every SMS send so it doesn't hit the access API per message.
+    async IsAppAllowedToSendSms(){
+      const now = Date.now()
+      if (smsAccessCacheResult !== null && (now - smsAccessCacheAt) < SMS_ACCESS_CACHE_MS) {
+        return smsAccessCacheResult
+      }
+      const data = await module.exports.CheckAppAccess()
+      smsAccessCacheResult = isAccessAllowed(data)
+      smsAccessCacheAt = now
+      return smsAccessCacheResult
     }
 }

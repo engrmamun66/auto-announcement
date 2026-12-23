@@ -4,6 +4,7 @@ const url = require('url');
 const fs = require('fs');
 const path = require('path');
 const { getSettings } = require('./settings');
+const checkAccess = require('./checkaccess');
 
 const logDir = path.join(__dirname, '../logs');
 if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
@@ -90,6 +91,13 @@ class ClassSms {
     });
 
     const request = { api_base_url, sender_id, provider, user_name, numbers: normalizedNumbers, message };
+
+    const allowed = await checkAccess.IsAppAllowedToSendSms();
+    if (!allowed) {
+      const err = new Error('App access restricted — SMS not sent');
+      this._logSms(normalizedNumbers, message, 'failed', request, err.message);
+      throw err;
+    }
 
     try {
       const response = await this._dispatch({ api_base_url, api_key, sender_id, provider, user_name }, normalizedNumbers, message);
