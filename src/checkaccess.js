@@ -139,6 +139,10 @@ module.exports = {
             globalThis.myAppStatus = data
             lastAccessCheckAt = Date.now()
             lastAccessResult = data
+            // A live fetch just happened (frontend poll or otherwise) — refresh the SMS
+            // cache too, so it doesn't keep serving a stale verdict for up to an hour.
+            smsAccessCacheResult = isAccessAllowed(data)
+            smsAccessCacheAt = lastAccessCheckAt
             return data;
           } catch (error) {
             console.warn(`⚠️ License check unreachable — ${error.message}. Failing open (app stays usable).`);
