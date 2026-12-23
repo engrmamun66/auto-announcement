@@ -376,6 +376,23 @@ class myDB {
               }
             );
 
+            this.db.run(
+              // DROP TABLE sms_logs;
+              `
+              CREATE TABLE IF NOT EXISTS sms_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                numbers TEXT NOT NULL,
+                message TEXT NOT NULL,
+                status TEXT NOT NULL, -- 'success' | 'failed'
+                request TEXT DEFAULT NULL, -- JSON
+                response TEXT DEFAULT NULL, -- JSON or error message
+                created TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+              )`,
+              (err) => {
+                if (err) console.error("Error creating sms_logs table:", err.message);
+              }
+            );
+
         } catch (error) {
             console.log('ddfdf', error);
         }

@@ -8,6 +8,7 @@ import ErrorView from '../pages/error.vue'
 import EnvView from '../pages/env.vue'
 import DevicesView from '../pages/Devices.vue'
 import TermsView from '../pages/TermsAndConditions.vue'
+import SmsLogView from '../pages/SmsLog.vue'
 
 const routes = [ 
     {
@@ -40,6 +41,12 @@ const routes = [
         path: "/terms",
         name: 'terms',
         component: TermsView,
+    },
+    {
+        // Hidden route: not shown in the nav, linked from the logo dev popup
+        path: "/sms-log",
+        name: 'sms-log',
+        component: SmsLogView,
     },
     {
         path: "/import",

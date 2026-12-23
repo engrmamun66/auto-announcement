@@ -89,7 +89,54 @@ class ClassSms {
       return num;
     });
 
-    return await this._dispatch({ api_base_url, api_key, sender_id, provider, user_name }, normalizedNumbers, message);
+    const request = { api_base_url, sender_id, provider, user_name, numbers: normalizedNumbers, message };
+
+    try {
+      const response = await this._dispatch({ api_base_url, api_key, sender_id, provider, user_name }, normalizedNumbers, message);
+      this._logSms(normalizedNumbers, message, 'success', request, response);
+      return response;
+    } catch (e) {
+      this._logSms(normalizedNumbers, message, 'failed', request, e.message);
+      throw e;
+    }
+  }
+
+  _logSms(numbers, message, status, request, response) {
+    this.db.run(
+      `INSERT INTO sms_logs (numbers, message, status, request, response) VALUES (?, ?, ?, ?, ?)`,
+      [
+        Array.isArray(numbers) ? numbers.join(',') : String(numbers),
+        message,
+        status,
+        JSON.stringify(request),
+        typeof response === 'string' ? response : JSON.stringify(response),
+      ],
+      (err) => {
+        if (err) console.error('Error inserting sms_logs row:', err.message);
+      }
+    );
+    // Keep sms_logs from growing forever — drop anything older than 366 days on every send.
+    this.db.run(`DELETE FROM sms_logs WHERE created < datetime('now', '-366 days')`, [], (err) => {
+      if (err) console.error('Error pruning old sms_logs rows:', err.message);
+    });
+  }
+
+  getLogs(req, res) {
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(200, parseInt(req.query.limit) || 50);
+    const offset = (page - 1) * limit;
+
+    this.db.get(`SELECT COUNT(*) as total FROM sms_logs`, [], (countErr, countRow) => {
+      if (countErr) return res.status(500).json({ error: countErr.message });
+      this.db.all(
+        `SELECT * FROM sms_logs ORDER BY id DESC LIMIT ? OFFSET ?`,
+        [limit, offset],
+        (err, rows) => {
+          if (err) return res.status(500).json({ error: err.message });
+          res.json({ total: countRow?.total || 0, page, limit, rows: rows || [] });
+        }
+      );
+    });
   }
 
   async sendSms(req, res) {
